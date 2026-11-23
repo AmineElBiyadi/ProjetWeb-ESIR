@@ -1,11 +1,12 @@
-import { Controller,Get,Body,Param, Put,Post, Delete } from '@nestjs/common';
+import { Controller,Get,Body,Param, Put,Post, Delete, UseGuards } from '@nestjs/common';
 import { AssociationService } from './association.service.js';
 import { Association } from './association.entity.js';
 import { ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AssociationInput } from './associationInput.js';
 import { User } from '../users/user.entity.js';
+import { AuthGuard } from '@nestjs/passport';
 
-
+@UseGuards(AuthGuard('jwt'))
 @ApiTags('associations')
 @Controller('associations')
 export class AssociationController {

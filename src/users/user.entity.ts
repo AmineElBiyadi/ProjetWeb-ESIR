@@ -42,4 +42,12 @@ export class User {
     @JoinTable()   
     associations: Association[];
 
+    @ApiProperty({
+        description: 'The user\'s password',
+        example: 'password123',
+        type: String,
+    })
+    @Column()
+    password: string;
+
 }

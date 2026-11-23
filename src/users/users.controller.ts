@@ -1,14 +1,16 @@
-import { Controller, Get,Body,Param, Put,Post, Delete, HttpException } from '@nestjs/common';
+import { Controller, Get,Body,Param, Put,Post, Delete, HttpException, UseGuards } from '@nestjs/common';
 import { User } from './user.entity.js';
 import { UsersService } from './users.service.js';
 import { ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { UserInput } from './userInput.js';
+import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('users')
 @Controller('users')
 export class UsersController {
     constructor( private service: UsersService ) {}
 
+    @UseGuards(AuthGuard('jwt'))
     @ApiOkResponse({ 
         description: 'Returns all users.',
         type: User,
@@ -18,7 +20,8 @@ export class UsersController {
     getAllUsers() {
         return this.service.getAll();
     }
-    
+
+    @UseGuards(AuthGuard('jwt'))
     @ApiOkResponse({ 
         description: 'Returns the user with the specified ID.', 
         type: User 
@@ -37,9 +40,10 @@ export class UsersController {
     })
     @Post()
     async createUser(@Body() input: UserInput) : Promise<User> {
-        return this.service.create(input.lastname, input.firstname, input.age);
+        return this.service.create(input.lastname, input.firstname, input.age, input.password);
     }
 
+    @UseGuards(AuthGuard('jwt'))
     @ApiOkResponse({ 
         description: 'Returns the updated user.', 
         type: User 
@@ -58,9 +62,21 @@ export class UsersController {
     @ApiNotFoundResponse({ 
         description: 'User not found.' 
     })
+    @UseGuards(AuthGuard('jwt'))
     @Delete (':id')
     deleteUser(@Param('id') id: string  ) {
         return this.service.delete(parseInt(id));
     }
-    
+ 
+    @ApiOkResponse({
+        description: 'Returns the updated user with the new password.',
+        type: User,
+    })
+    @ApiNotFoundResponse({
+        description: 'User not found.'
+    })
+    @Put(':id/password')
+    updateUserPassword(@Param('id') id: string, @Body() input: { password: string }) : Promise<User> {
+        return this.service.updatePassword(parseInt(id), input.password);
+    }
 }
