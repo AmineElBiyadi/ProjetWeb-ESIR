@@ -1,11 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger' ;
 import { AppModule, ObserveInstrument } from './app.module.js';
+import helmet from 'helmet';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+  app.use(helmet());
 
   const config = new DocumentBuilder()
     .setTitle('Gestion des Associations')

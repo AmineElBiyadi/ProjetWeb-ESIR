@@ -23,4 +23,11 @@ export class UserInput {
         type: Number,
     })
     public age: number;
+
+    @ApiProperty({
+        description: 'The password of the user',
+        example: "password123",
+        type: String,
+    })
+    public password: string;
 }

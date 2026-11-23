@@ -70,6 +70,7 @@ describe('UsersController', () => {
         lastname: 'Doe',
         firstname: 'John',
         age: 23,
+        password: 'password123',
       };
 
       const expected = Object.assign(new User(), {
@@ -82,7 +83,7 @@ describe('UsersController', () => {
         .mockResolvedValue(expected);
 
       await expect(controller.createUser(input)).resolves.toEqual(expected);
-      expect(createSpy).toHaveBeenCalledWith('Doe', 'John', 23);
+      expect(createSpy).toHaveBeenCalledWith('Doe', 'John', 23, 'password123');
     });
   });
 
@@ -92,6 +93,7 @@ describe('UsersController', () => {
         lastname: 'John',
         firstname: 'John',
         age: 24,
+        password: 'newpassword123',
       };
 
       const expected = Object.assign(new User(), {

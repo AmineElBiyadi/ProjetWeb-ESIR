@@ -2,6 +2,7 @@ import { Injectable, NotFoundException , HttpException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity.js';
+import * as bcrypt from 'bcrypt';
 
 
 @Injectable()
@@ -23,8 +24,11 @@ export class UsersService {
         return user;
     }
 
-    create(lastname: string , firstname: string, age: number) : Promise<User> {
-        const newUser = this.usersRepository.create({ lastname, firstname, age });
+    async create(lastname: string , firstname: string, age: number , password: string) : Promise<User> {
+
+        const saltOrRounds = 10;
+        const hash = await bcrypt.hash(password, saltOrRounds);
+        const newUser = this.usersRepository.create({ lastname, firstname, age, password: hash });
         return this.usersRepository.save(newUser);
     }
 
@@ -39,7 +43,18 @@ export class UsersService {
 
         return this.usersRepository.save(user);
     }
-
+    
+    async updatePassword(id: number, password: string) : Promise<User> {
+        const user = await this.usersRepository.findOneBy({ id });
+        if (!user) {
+            throw new HttpException('User not found', 404);      
+        }
+        const saltOrRounds = 10;
+        const hash = await bcrypt.hash(password, saltOrRounds);
+        user.password = hash;
+        return this.usersRepository.save(user);
+    }
+    
     async delete(id: number) {
         const result = await this.usersRepository.delete({ id });
         if (result.affected === 0) {
@@ -47,6 +62,7 @@ export class UsersService {
         }
         return result;
     }
+
 
 
 }
