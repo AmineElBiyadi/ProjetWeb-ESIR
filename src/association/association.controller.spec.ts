@@ -14,6 +14,10 @@ describe('AssociationController', () => {
     const serviceMock = {
       getAll: vi.fn(),
       getById: vi.fn(),
+      toDTO: vi.fn((association) => ({
+        name: association.name,
+        members: [],
+      })),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -40,7 +44,9 @@ describe('AssociationController', () => {
       ];
       vi.spyOn(service, 'getAll').mockResolvedValue(expected);
 
-      await expect(controller.getAllAssociations()).resolves.toEqual(expected);
+      await expect(controller.getAllAssociations()).resolves.toEqual([
+        { name: 'Club', members: [] },
+      ]);
     });
   });
 
@@ -55,7 +61,10 @@ describe('AssociationController', () => {
         .spyOn(service, 'getById')
         .mockResolvedValue(expected);
 
-      await expect(controller.getById('1')).resolves.toEqual(expected);
+      await expect(controller.getById('1')).resolves.toEqual({
+        name: 'Club',
+        members: [],
+      });
       expect(getByIdSpy).toHaveBeenCalledWith(1);
     });
   });
@@ -68,13 +77,13 @@ describe('AssociationController', () => {
         name: input.name,
         users: [],
       });
-      const createSpy = vi
-        .spyOn(service, 'create')
-        .mockResolvedValue(expected);
+      const createSpy = vi.spyOn(service, 'create').mockResolvedValue(expected);
+      vi.spyOn(service, 'getById').mockResolvedValue(expected);
 
-      await expect(controller.createAssociation(input)).resolves.toEqual(
-        expected,
-      );
+      await expect(controller.createAssociation(input)).resolves.toEqual({
+        name: 'Club',
+        members: [],
+      });
       expect(createSpy).toHaveBeenCalledWith('Club', [2, 3]);
     });
   });
@@ -87,13 +96,12 @@ describe('AssociationController', () => {
         name: input.name,
         users: [],
       });
-      const updateSpy = vi
-        .spyOn(service, 'update')
-        .mockResolvedValue(expected);
+      const updateSpy = vi.spyOn(service, 'update').mockResolvedValue(expected);
 
-      await expect(
-        controller.updateAssociation('1', input),
-      ).resolves.toEqual(expected);
+      await expect(controller.updateAssociation('1', input)).resolves.toEqual({
+        name: 'Updated Club',
+        members: [],
+      });
       expect(updateSpy).toHaveBeenCalledWith(1, 'Updated Club', [4, 5]);
     });
   });
@@ -101,9 +109,7 @@ describe('AssociationController', () => {
   describe('deleteAssociation', () => {
     it('should parse the ID and return the delete result', async () => {
       const expected = { affected: 1, raw: [] };
-      const deleteSpy = vi
-        .spyOn(service, 'delete')
-        .mockResolvedValue(expected);
+      const deleteSpy = vi.spyOn(service, 'delete').mockResolvedValue(expected);
 
       await expect(controller.deleteAssociation('1')).resolves.toEqual(
         expected,

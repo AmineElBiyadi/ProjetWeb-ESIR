@@ -10,6 +10,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './users/user.entity.js';
 import { Association } from './association/association.entity.js';
 import { AuthModule } from './auth/auth.module.js';
+import { Role } from './role/role.entity.js';
+import { RoleModule } from './role/role.module.js';
+import { Minute } from './minutes/minute.entity.js';
+import { MinutesModule } from './minutes/minutes.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,10 +24,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TypeOrmModule.forRoot({
       type: 'better-sqlite3',
       database: 'mydatabase.db',
-      entities: [
-        User,
-        Association
-      ],
+      entities: [User, Association, Role, Minute],
       synchronize: true,
     }),
     ObserveModule.forRoot({
@@ -34,7 +35,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AssociationModule,
     AuthModule,
+    RoleModule,
+    MinutesModule,
   ],
-
 })
 export class AppModule {}
