@@ -12,6 +12,7 @@ describe('AssociationService', () => {
   let usersService: { getById: ReturnType<typeof vi.fn> };
   let repository: {
     find: ReturnType<typeof vi.fn>;
+    findOne: ReturnType<typeof vi.fn>;
     findOneBy: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
@@ -22,6 +23,7 @@ describe('AssociationService', () => {
     usersService = { getById: vi.fn() };
     repository = {
       find: vi.fn(),
+      findOne: vi.fn(),
       findOneBy: vi.fn(),
       create: vi.fn(),
       save: vi.fn(),
@@ -50,7 +52,9 @@ describe('AssociationService', () => {
     repository.find.mockResolvedValue(associations);
 
     await expect(service.getAll()).resolves.toEqual(associations);
-    expect(repository.find).toHaveBeenCalledOnce();
+    expect(repository.find).toHaveBeenCalledWith({
+      relations: { roles: true },
+    });
   });
 
   it('should return an association by ID', async () => {
@@ -59,14 +63,17 @@ describe('AssociationService', () => {
       name: 'Club',
       users: [],
     });
-    repository.findOneBy.mockResolvedValue(association);
+    repository.findOne.mockResolvedValue(association);
 
     await expect(service.getById(1)).resolves.toEqual(association);
-    expect(repository.findOneBy).toHaveBeenCalledWith({ id: 1 });
+    expect(repository.findOne).toHaveBeenCalledWith({
+      where: { id: 1 },
+      relations: { roles: true },
+    });
   });
 
   it('should throw when the requested association does not exist', async () => {
-    repository.findOneBy.mockResolvedValue(null);
+    repository.findOne.mockResolvedValue(null);
 
     await expect(service.getById(99)).rejects.toMatchObject({
       status: 404,
@@ -124,7 +131,7 @@ describe('AssociationService', () => {
       name: 'New name',
       users: [newUser],
     });
-    repository.findOneBy.mockResolvedValue(association);
+    repository.findOne.mockResolvedValue(association);
     usersService.getById.mockResolvedValue(newUser);
     repository.save.mockImplementation(
       async (savedAssociation: Association) => savedAssociation,
@@ -144,7 +151,7 @@ describe('AssociationService', () => {
       name: 'Old name',
       users: [user],
     });
-    repository.findOneBy.mockResolvedValue(association);
+    repository.findOne.mockResolvedValue(association);
     repository.save.mockImplementation(
       async (savedAssociation: Association) => savedAssociation,
     );
@@ -158,11 +165,11 @@ describe('AssociationService', () => {
   });
 
   it('should throw when updating an association that does not exist', async () => {
-    repository.findOneBy.mockResolvedValue(null);
+    repository.findOne.mockResolvedValue(null);
 
-    await expect(
-      service.update(99, 'New name', [2]),
-    ).rejects.toBeInstanceOf(HttpException);
+    await expect(service.update(99, 'New name', [2])).rejects.toBeInstanceOf(
+      HttpException,
+    );
     expect(usersService.getById).not.toHaveBeenCalled();
     expect(repository.save).not.toHaveBeenCalled();
   });
@@ -186,20 +193,44 @@ describe('AssociationService', () => {
 
   it('should return the users belonging to an association', async () => {
     const users = [Object.assign(new User(), { id: 2 })];
-    repository.findOneBy.mockResolvedValue(
+    repository.findOne.mockResolvedValue(
       Object.assign(new Association(), { id: 1, name: 'Club', users }),
     );
 
     await expect(service.getMembers(1)).resolves.toEqual(users);
-    expect(repository.findOneBy).toHaveBeenCalledWith({ id: 1 });
+    expect(repository.findOne).toHaveBeenCalledWith({
+      where: { id: 1 },
+      relations: { roles: true },
+    });
   });
 
   it('should throw when requesting members of a missing association', async () => {
-    repository.findOneBy.mockResolvedValue(null);
+    repository.findOne.mockResolvedValue(null);
 
     await expect(service.getMembers(99)).rejects.toMatchObject({
       status: 404,
       message: 'Association not found',
+    });
+  });
+
+  it('maps association members and their roles into the DTO', () => {
+    const association = Object.assign(new Association(), {
+      id: 1,
+      name: 'Club',
+      users: [
+        Object.assign(new User(), {
+          id: 2,
+          lastname: 'Doe',
+          firstname: 'John',
+          age: 23,
+        }),
+      ],
+      roles: [{ userId: 2, name: 'president' }],
+    });
+
+    expect(service.toDTO(association)).toEqual({
+      name: 'Club',
+      members: [{ name: 'Doe', firstname: 'John', age: 23, role: 'president' }],
     });
   });
 });

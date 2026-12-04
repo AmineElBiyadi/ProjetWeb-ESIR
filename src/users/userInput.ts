@@ -1,33 +1,32 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty } from '@nestjs/swagger';
 
 export class UserInput {
+  @ApiProperty({
+    description: 'The firstname of the user',
+    example: 'Mohamed',
+    type: String,
+  })
+  public firstname: string;
 
-    @ApiProperty({
-        description: 'The firstname of the user',
-        example: "Mohamed",
-        type: String,   
-    })
-    public firstname: string;
+  @ApiProperty({
+    description: 'The lastname of the user',
+    example: 'Amine',
+    type: String,
+  })
+  public lastname: string;
 
-    @ApiProperty({
-        description: 'The lastname of the user',
-        example: "Amine",
-        type: String,
-    })
-    public lastname: string;
+  @ApiProperty({
+    description: 'The age of the user',
+    minimum: 18,
+    default: 18,
+    type: Number,
+  })
+  public age: number;
 
-    @ApiProperty({
-        description: 'The age of the user',
-        minimum: 18,
-        default: 18,
-        type: Number,
-    })
-    public age: number;
-
-    @ApiProperty({
-        description: 'The password of the user',
-        example: "password123",
-        type: String,
-    })
-    public password: string;
+  @ApiProperty({
+    description: 'The password of the user',
+    example: 'password123',
+    type: String,
+  })
+  public password?: string;
 }

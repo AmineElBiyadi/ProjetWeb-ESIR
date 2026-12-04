@@ -4,9 +4,13 @@ import { HttpException } from '@nestjs/common';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UsersService } from './users.service.js';
 import { User } from './user.entity.js';
+import { Role } from '../role/role.entity.js';
 
 describe('UsersService', () => {
   let service: UsersService;
+  let rolesRepository: {
+    find: ReturnType<typeof vi.fn>;
+  };
   let repository: {
     find: ReturnType<typeof vi.fn>;
     findOneBy: ReturnType<typeof vi.fn>;
@@ -23,11 +27,15 @@ describe('UsersService', () => {
       save: vi.fn(),
       delete: vi.fn(),
     };
+    rolesRepository = {
+      find: vi.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(User), useValue: repository },
+        { provide: getRepositoryToken(Role), useValue: rolesRepository },
       ],
     }).compile();
 
@@ -63,6 +71,17 @@ describe('UsersService', () => {
     });
   });
 
+  it('should return roles belonging to a user', async () => {
+    const roles = [{ userId: 1, associationId: 2, name: 'member' }];
+    repository.findOneBy.mockResolvedValue(
+      Object.assign(new User(), { id: 1 }),
+    );
+    rolesRepository.find.mockResolvedValue(roles);
+
+    await expect(service.getRoles(1)).resolves.toEqual(roles);
+    expect(rolesRepository.find).toHaveBeenCalledWith({ where: { userId: 1 } });
+  });
+
   it('should create and save a user', async () => {
     const user = Object.assign(new User(), {
       id: 1,
@@ -74,11 +93,15 @@ describe('UsersService', () => {
     repository.save.mockResolvedValue(user);
 
     await expect(service.create('Doe', 'John', 23)).resolves.toEqual(user);
-    expect(repository.create).toHaveBeenCalledWith({
+    expect(repository.create).toHaveBeenCalledOnce();
+    expect(repository.create.mock.calls[0][0]).toMatchObject({
       lastname: 'Doe',
       firstname: 'John',
       age: 23,
     });
+    expect(repository.create.mock.calls[0][0].password).toEqual(
+      expect.any(String),
+    );
     expect(repository.save).toHaveBeenCalledWith(user);
   });
 
@@ -108,9 +131,9 @@ describe('UsersService', () => {
   it('should throw when updating a user that does not exist', async () => {
     repository.findOneBy.mockResolvedValue(null);
 
-    await expect(service.update(99, 'Smith', 'Jane', 24)).rejects.toBeInstanceOf(
-      HttpException,
-    );
+    await expect(
+      service.update(99, 'Smith', 'Jane', 24),
+    ).rejects.toBeInstanceOf(HttpException);
     expect(repository.save).not.toHaveBeenCalled();
   });
 
