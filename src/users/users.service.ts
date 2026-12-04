@@ -1,61 +1,88 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable, HttpException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { User } from './user.entity.js';
-
-
-const users : User[] = [
-    {
-        id: 0,
-        lastname: 'Doe',
-        firstname: 'John',
-        age: 23
-    }
-]
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
+import { Role } from '../role/role.entity.js';
 
 @Injectable()
 export class UsersService {
-    
-    getAll(){
-        return users;
+  constructor(
+    @InjectRepository(User)
+    private usersRepository: Repository<User>,
+    @InjectRepository(Role)
+    private rolesRepository: Repository<Role>,
+  ) {}
+
+  getAll(): Promise<User[] | null> {
+    return this.usersRepository.find();
+  }
+
+  async getById(id: number): Promise<User> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) {
+      throw new HttpException('User not found', 404);
     }
+    return user;
+  }
 
-    getById(id: string){
-        const user = users.find(u => u.id === parseInt(id));
-        return user;
+  async create(
+    lastname: string,
+    firstname: string,
+    age: number,
+    password?: string,
+  ): Promise<User> {
+    const saltOrRounds = 10;
+    const passwordToHash = password ?? randomBytes(32).toString('base64url');
+    const hash = await bcrypt.hash(passwordToHash, saltOrRounds);
+    const newUser = this.usersRepository.create({
+      lastname,
+      firstname,
+      age,
+      password: hash,
+    });
+    return this.usersRepository.save(newUser);
+  }
+
+  async getRoles(id: number): Promise<Role[]> {
+    await this.getById(id);
+    return this.rolesRepository.find({ where: { userId: id } });
+  }
+
+  async update(
+    id: number,
+    lastname: string,
+    firstname: string,
+    age: number,
+  ): Promise<User> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) {
+      throw new HttpException('User not found', 404);
     }
+    user.lastname = lastname ? lastname : user.lastname;
+    user.firstname = firstname ? firstname : user.firstname;
+    user.age = age ? age : user.age;
 
-    create(lastname: string , firstname: string, age: number): User {
-        const newUser = new User (users.length, lastname, firstname, age);
-    
-        users.push(newUser);
-        return newUser;
-    
+    return this.usersRepository.save(user);
+  }
+
+  async updatePassword(id: number, password: string): Promise<User> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) {
+      throw new HttpException('User not found', 404);
     }
+    const saltOrRounds = 10;
+    const hash = await bcrypt.hash(password, saltOrRounds);
+    user.password = hash;
+    return this.usersRepository.save(user);
+  }
 
-    update(id: string, lastname: string , firstname: string, age: number) {
-        const user = users.find(u=> u.id === parseInt(id));
-        if (user){
-            if(lastname !== undefined ){
-                user.lastname = lastname;
-            }
-            if(firstname !== undefined ){
-                user.firstname = firstname;
-            }
-            if(age !== undefined ){
-                user.age = age;
-            }
-        }
-        return user;
+  async delete(id: number) {
+    const result = await this.usersRepository.delete({ id });
+    if (result.affected === 0) {
+      throw new HttpException('User not found', 404);
     }
-
-    delete(id: string) {
-        const user = users.find(u=> u.id === parseInt(id));
-        if (user){
-            const index = users.indexOf(user);
-            users.splice(index, 1);
-            return true ; 
-        }
-        return false;
-    }
-
-
+    return result;
+  }
 }

@@ -1,59 +1,125 @@
-import { Controller,Get,Body,Param, Put,Post, Delete, HttpException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Body,
+  Param,
+  Put,
+  Post,
+  Delete,
+  UseGuards,
+} from '@nestjs/common';
 import { AssociationService } from './association.service.js';
 import { Association } from './association.entity.js';
+import {
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { AssociationInput } from './associationInput.js';
 import { User } from '../users/user.entity.js';
+import { AuthGuard } from '@nestjs/passport';
+import { AssociationsDTO } from './association.dto.js';
 
-
+@UseGuards(AuthGuard('jwt'))
+@ApiTags('associations')
 @Controller('associations')
 export class AssociationController {
-  constructor( private service: AssociationService ) {}
+  constructor(private service: AssociationService) {}
 
-    @Get()
-    getAllAssociations() {
-        return this.service.getAll();
-    }
+  @ApiOkResponse({
+    description: 'Returns all associations.',
+    type: Association,
+    isArray: true,
+  })
+  @Get()
+  async getAllAssociations(): Promise<AssociationsDTO[]> {
+    const associations = await this.service.getAll();
+    return associations.map((association) => this.service.toDTO(association));
+  }
 
-    @Get (':id')
-    getById(@Param('id') id: string){
-        if (!this.service.getById(id)){
-            throw new HttpException('Association not found',404); 
-        }
-        return this.service.getById(id);
-    }
+  @ApiOkResponse({
+    description: 'Returns the association with the specified ID.',
+    type: AssociationsDTO,
+  })
+  @ApiNotFoundResponse({
+    description: 'Association not found.',
+  })
+  @Get(':id')
+  async getById(@Param('id') id: string): Promise<AssociationsDTO> {
+    const association = await this.service.getById(parseInt(id));
+    return this.service.toDTO(association);
+  }
 
-    @Post()
-    createAssociation(@Body() input: any): Association {
-        const idUsers = [];
-        for (const id of input.idUsers) {
-            idUsers.push(parseInt(id));
-        }
-        return this.service.create(input.name, idUsers);
-    }
+  @ApiCreatedResponse({
+    description: 'The association has been successfully created.',
+    type: AssociationsDTO,
+  })
+  @Post()
+  async createAssociation(
+    @Body() input: AssociationInput,
+  ): Promise<AssociationsDTO> {
+    const idUsers = this.transformStringArrayToNumberArray(
+      input.idUsers.map(String),
+    );
+    const association = await this.service.create(input.name, idUsers);
+    const storedAssociation = await this.service.getById(association.id);
+    return this.service.toDTO(storedAssociation);
+  }
 
-    @Put (':id')
-    updateAssociation(@Param('id') id: string, @Body() input: any) {
-        const idUsers = [];
-        for (const id of input.idUsers) {
-            idUsers.push(parseInt(id));
-        }
-        return this.service.update(id, input.name, idUsers);
-    }
+  @ApiOkResponse({
+    description: 'Returns the updated association.',
+    type: AssociationsDTO,
+  })
+  @ApiNotFoundResponse({
+    description: 'Association not found.',
+  })
+  @Put(':id')
+  public async updateAssociation(
+    @Param('id') id: string,
+    @Body() input: AssociationInput,
+  ): Promise<AssociationsDTO> {
+    const idUsers = this.transformStringArrayToNumberArray(
+      input.idUsers.map(String),
+    );
+    const association = await this.service.update(
+      parseInt(id),
+      input.name,
+      idUsers,
+    );
+    return this.service.toDTO(association);
+  }
 
-    @Delete (':id')
-    deleteAssociation(@Param('id') id: string  ) {
-        return this.service.delete(id);
-    }
+  @ApiOkResponse({
+    description:
+      'Returns the TypeORM delete result, including raw and affected.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Association not found.',
+  })
+  @Delete(':id')
+  deleteAssociation(@Param('id') id: string) {
+    return this.service.delete(parseInt(id));
+  }
 
-    @Get(':id/members')
-    getMembers(@Param('id') id: string): User[] {
-        const association = this.service.getById(id);
-        if (!association) {
-            throw new HttpException('Association not found',404); 
-        }
-        const users =  this.service.getMembers(association);
-        if (!users){
-            throw new HttpException('no members found',404); 
-        }
-        return users;
+  @ApiOkResponse({
+    description: 'Returns the users belonging to the association.',
+    type: User,
+    isArray: true,
+  })
+  @ApiNotFoundResponse({
+    description: 'Association not found.',
+  })
+  @Get(':id/members')
+  getMembers(@Param('id') id: string) {
+    return this.service.getMembers(parseInt(id));
+  }
+
+  private transformStringArrayToNumberArray(input: string[]): number[] {
+    const result: number[] = [];
+    for (const element of input) {
+      result.push(Number(element));
     }
+    return result;
+  }
 }

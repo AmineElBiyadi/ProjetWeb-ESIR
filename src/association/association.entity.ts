@@ -1,11 +1,51 @@
-export class Association {
-    id: number;
-    name: string;
-    idUsers: number[];  
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  ManyToMany,
+  OneToMany,
+} from 'typeorm';
+import type { Relation } from 'typeorm';
+import { User } from '../users/user.entity.js';
+import { ApiProperty } from '@nestjs/swagger';
+import { Role } from '../role/role.entity.js';
+import { Minute } from '../minutes/minute.entity.js';
 
-    constructor(id: number, name: string, idUsers: number[]) {
-        this.id = id;
-        this.name = name;
-        this.idUsers = idUsers;
-    }
+@Entity()
+export class Association {
+  @ApiProperty({
+    description: 'The association ID',
+    example: 1,
+    type: Number,
+    readOnly: true,
+  })
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @ApiProperty({
+    description: 'The association name',
+    example: 'Association RAHMA',
+    type: String,
+  })
+  @Column()
+  name: string;
+
+  @ApiProperty({
+    description: 'Users belonging to this association',
+    type: () => User,
+    isArray: true,
+  })
+  @ManyToMany(() => User, (user) => user.associations, { eager: true })
+  users: User[];
+
+  @ApiProperty({
+    description: 'Roles belonging to this association',
+    type: () => Role,
+    isArray: true,
+  })
+  @OneToMany(() => Role, (role) => role.association)
+  roles: Role[];
+
+  @OneToMany(() => Minute, (minute) => minute.association)
+  minutes: Relation<Minute[]>;
 }
