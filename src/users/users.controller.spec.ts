@@ -1,31 +1,37 @@
-import { UsersController } from './users.controller.js';
-import { UsersService } from './users.service';
-import { User } from './user.entity';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
-import { ForbiddenException } from '@nestjs/common';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { UsersController } from './users.controller.js';
+import { UsersService } from './users.service.js';
+import { User } from './user.entity.js';
+
+const john = { id: 1, isAdmin: false };
+const jane = { id: 2, isAdmin: false };
+const admin = { id: 1, isAdmin: true };
 
 describe('UsersController', () => {
   let controller: UsersController;
-  let service: UsersService;
+  let service: Record<string, ReturnType<typeof vi.fn>>;
+  const user = Object.assign(new User(), { id: 1, firstname: 'John', lastname: 'Doe', age: 23 });
 
   beforeEach(async () => {
-    const serviceMock = {
-      getAll: vi.fn(),
-      getById: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      updatePassword: vi.fn(),
+    service = {
+      getAll: vi.fn().mockResolvedValue([user]),
+      search: vi.fn().mockResolvedValue([]),
+      getById: vi.fn().mockResolvedValue(user),
+      getRoles: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue(user),
+      update: vi.fn().mockResolvedValue(user),
+      delete: vi.fn().mockResolvedValue({ affected: 1, raw: [] }),
+      updatePassword: vi.fn().mockResolvedValue(user),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersService, useValue: serviceMock }],
+      providers: [{ provide: UsersService, useValue: service }],
     }).compile();
 
-    service = module.get<UsersService>(UsersService);
     controller = module.get<UsersController>(UsersController);
   });
 
@@ -33,120 +39,59 @@ describe('UsersController', () => {
     expect(controller).toBeDefined();
   });
 
-  describe('getAll', () => {
-    it('should return an array of users', async () => {
-      const expected = [
-        Object.assign(new User(), {
-          id: 1,
-          firstname: 'John',
-          lastname: 'Doe',
-          age: 23,
-        }),
-      ];
-      vi.spyOn(service, 'getAll').mockResolvedValue(expected);
-
-      await expect(controller.getAllUsers()).resolves.toEqual(expected);
-    });
+  it('lists all users for an administrator only', async () => {
+    await expect(controller.getAllUsers(admin)).resolves.toEqual([user]);
+    expect(() => controller.getAllUsers(john)).toThrow(ForbiddenException);
   });
 
-  describe('getById', () => {
-    it('should return a single user, with the provided id', async () => {
-      const expected = Object.assign(new User(), {
-        id: 1,
-        firstname: 'John',
-        lastname: 'Doe',
-        age: 23,
-      });
-      const getByIdSpy = vi
-        .spyOn(service, 'getById')
-        .mockResolvedValue(expected);
+  it('searches users for any logged-in user', async () => {
+    await controller.search('Doe');
 
-      await expect(controller.getById('1')).resolves.toEqual(expected);
-      expect(getByIdSpy).toHaveBeenCalledWith(1);
-    });
+    expect(service.search).toHaveBeenCalledWith('Doe');
   });
 
-  describe('createUser', () => {
-    it('should pass the input fields to the service and return the created user', async () => {
-      const input = {
-        lastname: 'Doe',
-        firstname: 'John',
-        age: 23,
-        password: 'password123',
-      };
-
-      const expected = Object.assign(new User(), {
-        id: 1,
-        ...input,
-      });
-
-      const createSpy = vi
-        .spyOn(service, 'create')
-        .mockResolvedValue(expected);
-
-      await expect(controller.createUser(input)).resolves.toEqual(expected);
-      expect(createSpy).toHaveBeenCalledWith('Doe', 'John', 23, 'password123');
-    });
+  it('shows an account to its owner or an administrator', async () => {
+    await expect(controller.getById(1, john)).resolves.toEqual(user);
+    await expect(controller.getById(1, admin)).resolves.toEqual(user);
+    expect(() => controller.getById(1, jane)).toThrow(ForbiddenException);
+    expect(() => controller.getRoles(1, jane)).toThrow(ForbiddenException);
   });
 
-  describe('updateUser', () => {
-    it('should parse the ID, pass the input fields to the service, and return the updated user', async () => {
-      const input = {
-        lastname: 'John',
-        firstname: 'John',
-        age: 24,
-        password: 'newpassword123',
-      };
+  it('creates a user without being logged in', async () => {
+    const input = { lastname: 'Doe', firstname: 'John', age: 23, password: 'password123' };
 
-      const expected = Object.assign(new User(), {
-        id: 1,
-        ...input,
-      });
+    await controller.createUser(input);
 
-      const updateSpy = vi
-        .spyOn(service, 'update')
-        .mockResolvedValue(expected);
-
-      await expect(controller.updateUser('1', input)).resolves.toEqual(expected);
-      expect(updateSpy).toHaveBeenCalledWith(1, 'John', 'John', 24);
-    });
+    expect(service.create).toHaveBeenCalledWith('Doe', 'John', 23, 'password123');
   });
 
-  describe('deleteUser', () => {
-    it('should parse the ID and call the service to delete the user', async () => {
-      const expected = { affected: 1, raw: [] };
-      const deleteSpy = vi
-        .spyOn(service, 'delete')
-        .mockResolvedValue(expected);
+  it('lets a user or an administrator edit the account', async () => {
+    const input = { lastname: 'Doe', firstname: 'John', age: 24 };
 
-      await expect(controller.deleteUser('1')).resolves.toEqual(expected);
-      expect(deleteSpy).toHaveBeenCalledWith(1);
-    });
+    await controller.updateUser(1, input, john);
+    await controller.updateUser(1, input, admin);
+    await expect(controller.updateUser(1, input, jane)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.update).toHaveBeenCalledTimes(2);
   });
 
-  describe('updateUserPassword', () => {
-    it('should let a user change their own password', async () => {
-      const expected = Object.assign(new User(), { id: 1, lastname: 'Doe', firstname: 'John', age: 23 });
-      const spy = vi.spyOn(service, 'updatePassword').mockResolvedValue(expected);
+  it('lets a user or an administrator delete the account', async () => {
+    await controller.deleteUser(1, john);
+    await controller.deleteUser(1, admin);
+    expect(() => controller.deleteUser(1, jane)).toThrow(ForbiddenException);
+    expect(service.delete).toHaveBeenCalledTimes(2);
+  });
 
-      await expect(
-        controller.updateUserPassword(
-          '1',
-          { currentPassword: 'oldpass123', password: 'newpass123' },
-          { user: { id: 1 } },
-        ),
-      ).resolves.toEqual(expected);
-      expect(spy).toHaveBeenCalledWith(1, 'oldpass123', 'newpass123');
-    });
+  it('lets a user change their own password', async () => {
+    await controller.updateUserPassword(1, { currentPassword: 'oldpass123', password: 'newpass123' }, john);
 
-    it("should refuse to change someone else's password", () => {
-      const spy = vi.spyOn(service, 'updatePassword');
+    expect(service.updatePassword).toHaveBeenCalledWith(1, 'oldpass123', 'newpass123');
+  });
 
-      expect(() =>
-        controller.updateUserPassword('2', { currentPassword: 'x',password: 'hacked' }, { user: { id: 1 } }),
-      ).toThrow(ForbiddenException);
-      expect(spy).not.toHaveBeenCalled();
-    });
+  it("refuses to change someone else's password, even for an administrator", () => {
+    const input = { currentPassword: 'x', password: 'hacked123' };
+
+    expect(() => controller.updateUserPassword(2, input, john)).toThrow(ForbiddenException);
+    expect(() => controller.updateUserPassword(1, input, admin)).toThrow(ForbiddenException);
+    expect(service.updatePassword).not.toHaveBeenCalled();
   });
 });
-

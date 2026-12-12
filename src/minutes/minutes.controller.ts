@@ -5,6 +5,7 @@ import { MinuteInput } from './minute.input.js';
 import { MinuteUpdate } from './minute.update.js';
 import { MinutesService } from './minutes.service.js';
 import { AuthGuard } from '@nestjs/passport';
+import { AuthUser, CurrentUser } from '../auth/auth-user.js';
 
 @UseGuards(AuthGuard('jwt'))
 @ApiTags('minutes')
@@ -14,7 +15,7 @@ export class MinutesController {
 
   @ApiCreatedResponse({ type: Minute })
   @Post()
-  create(@Body() input: MinuteInput): Promise<Minute> {
+  create(@Body() input: MinuteInput, @CurrentUser() actor: AuthUser): Promise<Minute> {
     const voterIds = Array.isArray(input.idVoters)
       ? input.idVoters.map(Number)
       : input.idVoters === undefined
@@ -25,14 +26,15 @@ export class MinutesController {
       voterIds,
       input.date,
       Number(input.idAssociation),
+      actor,
     );
   }
 
   @ApiOkResponse({ type: Minute })
   @ApiNotFoundResponse({ description: 'Minute not found.' })
   @Get(':id')
-  getById(@Param('id', ParseIntPipe) id: number): Promise<Minute> {
-    return this.minutesService.getById(id);
+  getById(@Param('id', ParseIntPipe) id: number, @CurrentUser() actor: AuthUser): Promise<Minute> {
+    return this.minutesService.getById(id, actor);
   }
 
   @ApiOkResponse({ type: Minute })
@@ -41,6 +43,7 @@ export class MinutesController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() input: MinuteUpdate,
+    @CurrentUser() actor: AuthUser,
   ): Promise<Minute> {
     if (input.idVoters !== undefined) {
       input.idVoters = Array.isArray(input.idVoters)
@@ -50,13 +53,13 @@ export class MinutesController {
     if (input.idAssociation !== undefined) {
       input.idAssociation = Number(input.idAssociation);
     }
-    return this.minutesService.update(id, input);
+    return this.minutesService.update(id, input, actor);
   }
 
   @ApiOkResponse({ description: 'The minute was deleted.' })
   @ApiNotFoundResponse({ description: 'Minute not found.' })
   @Delete(':id')
-  delete(@Param('id', ParseIntPipe) id: number): Promise<void> {
-    return this.minutesService.delete(id);
+  delete(@Param('id', ParseIntPipe) id: number, @CurrentUser() actor: AuthUser): Promise<void> {
+    return this.minutesService.delete(id, actor);
   }
 }

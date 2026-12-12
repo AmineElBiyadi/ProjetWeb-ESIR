@@ -5,13 +5,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UsersService } from './users.service.js';
 import { User } from './user.entity.js';
 import { Role } from '../role/role.entity.js';
+import { Association } from '../association/association.entity.js';
 import * as bcrypt from 'bcrypt'; 
-import { ForbiddenException } from '@nestjs/common'; 
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 describe('UsersService', () => {
   let service: UsersService;
   let rolesRepository: {
     find: ReturnType<typeof vi.fn>;
+  };
+  let associationsRepository: {
+    countBy: ReturnType<typeof vi.fn>;
   };
   let repository: {
     find: ReturnType<typeof vi.fn>;
@@ -32,12 +36,16 @@ describe('UsersService', () => {
     rolesRepository = {
       find: vi.fn(),
     };
+    associationsRepository = {
+      countBy: vi.fn().mockResolvedValue(0),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(User), useValue: repository },
         { provide: getRepositoryToken(Role), useValue: rolesRepository },
+        { provide: getRepositoryToken(Association), useValue: associationsRepository },
       ],
     }).compile();
 
@@ -145,6 +153,23 @@ describe('UsersService', () => {
 
     await expect(service.delete(1)).resolves.toEqual(result);
     expect(repository.delete).toHaveBeenCalledWith({ id: 1 });
+  });
+
+  it('should refuse to delete a user who presides an association', async () => {
+    associationsRepository.countBy.mockResolvedValue(1);
+
+    await expect(service.delete(1)).rejects.toBeInstanceOf(ConflictException);
+    expect(repository.delete).not.toHaveBeenCalled();
+  });
+
+  it('should search users by name or id and return only public fields', async () => {
+    repository.find.mockResolvedValue([
+      Object.assign(new User(), { id: 3, lastname: 'Doe', firstname: 'John', age: 23, password: 'hash' }),
+    ]);
+
+    await expect(service.search(' 3 ')).resolves.toEqual([{ id: 3, lastname: 'Doe', firstname: 'John' }]);
+    expect(repository.find.mock.calls[0][0].where).toHaveLength(3);
+    await expect(service.search('  ')).resolves.toEqual([]);
   });
 
   it('should throw when deleting a user that does not exist', async () => {
