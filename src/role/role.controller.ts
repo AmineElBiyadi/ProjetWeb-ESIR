@@ -65,7 +65,7 @@ export class RoleController {
     return this.roleService.updateRole(
       parseInt(userId),
       parseInt(associationId),
-      input.role,
+      input.name,
     );
   }
 

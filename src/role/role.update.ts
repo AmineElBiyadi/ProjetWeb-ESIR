@@ -11,5 +11,5 @@ export class RoleUpdate {
     @IsString()
     @IsNotEmpty()
     @MaxLength(50)
-    public role: string;
+    public name: string;
 }
