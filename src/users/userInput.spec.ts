@@ -15,7 +15,7 @@ describe('UserInput validation', () => {
   });
 
   it('should accept a user without password (profile update)', async () => {
-    const { password, ...withoutPassword } = valid;
+    const { password: _password, ...withoutPassword } = valid;
     expect(await errorsFor(withoutPassword)).toEqual([]);
   });
 

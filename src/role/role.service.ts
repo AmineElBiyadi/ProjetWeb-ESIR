@@ -1,29 +1,36 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { Role } from './role.entity.js';
-import { Repository } from 'typeorm/browser/repository/Repository.js';
 import { User } from '../users/user.entity.js';
-import { UsersService } from '../users/users.service.js';
 import { AssociationService } from '../association/association.service.js';
+import { AuthUser } from '../auth/auth-user.js';
+
+export function isPresidentRole(name: string): boolean {
+  return (
+    name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .trim()
+      .toLowerCase() === 'president'
+  );
+}
 
 @Injectable()
 export class RoleService {
   constructor(
-    private userService: UsersService,
     private associationsService: AssociationService,
     @InjectRepository(Role)
     private rolesRepository: Repository<Role>,
   ) {}
 
   async getRole(userId: number, associationId: number): Promise<Role> {
-    const role = await this.rolesRepository.findOneBy({
-      userId,
-      associationId,
-    });
+    const role = await this.rolesRepository.findOneBy({ userId, associationId });
     if (!role) {
       throw new NotFoundException(
         `Role for user ID ${userId} and association ID ${associationId} does not exist.`,
@@ -32,23 +39,14 @@ export class RoleService {
     return role;
   }
 
-  async createRole(
-    userId: number,
-    associationId: number,
-    name: string,
-  ): Promise<Role> {
-    if (await this.roleExists(userId, associationId)) {
+  async createRole(userId: number, associationId: number, name: string, actor: AuthUser): Promise<Role> {
+    await this.checkCanAssign(userId, associationId, name, actor);
+    if (await this.rolesRepository.findOneBy({ userId, associationId })) {
       throw new ConflictException(
         `Role for user ID ${userId} and association ID ${associationId} already exists.`,
       );
     }
-    await this.userService.getById(userId);
-    await this.associationsService.getById(associationId);
-    const newRole = this.rolesRepository.create({
-      userId,
-      associationId,
-      name,
-    });
+    const newRole = this.rolesRepository.create({ userId, associationId, name: name.trim() });
     return this.rolesRepository.save(newRole);
   }
 
@@ -66,37 +64,31 @@ export class RoleService {
     return [...users.values()];
   }
 
-  async updateRole(
-    userId: number,
-    associationId: number,
-    name: string,
-  ): Promise<Role> {
+  async updateRole(userId: number, associationId: number, name: string, actor: AuthUser): Promise<Role> {
+    await this.checkCanAssign(userId, associationId, name, actor);
     const role = await this.getRole(userId, associationId);
-    role.name = name;
+    role.name = name.trim();
     return this.rolesRepository.save(role);
   }
 
-  async deleteRole(userId: number, associationId: number): Promise<void> {
+  async deleteRole(userId: number, associationId: number, actor: AuthUser): Promise<void> {
+    const association = await this.associationsService.getById(associationId);
+    this.associationsService.assertCanManage(association, actor);
     const role = await this.getRole(userId, associationId);
-    if (!role) {
-      throw new Error(
-        `Role for user ID ${userId} and association ID ${associationId} does not exist.`,
-      );
-    }
     await this.rolesRepository.remove(role);
   }
 
-  private async roleExists(
-    userId: number,
-    associationId: number,
-  ): Promise<boolean> {
-    const role = await this.rolesRepository.findOneBy({
-      userId,
-      associationId,
-    });
-    if (role) {
-      return true;
+  private async checkCanAssign(userId: number, associationId: number, name: string, actor: AuthUser) {
+    const association = await this.associationsService.getById(associationId);
+    this.associationsService.assertCanManage(association, actor);
+    if (!association.users.some((user) => user.id === userId)) {
+      throw new BadRequestException('Roles can only be given to members of the association.');
     }
-    return false;
+    if (userId === association.ownerId) {
+      throw new BadRequestException('The president has no other role: transfer the presidency instead.');
+    }
+    if (isPresidentRole(name)) {
+      throw new BadRequestException('"President" is not a role: use the presidency transfer instead.');
+    }
   }
 }

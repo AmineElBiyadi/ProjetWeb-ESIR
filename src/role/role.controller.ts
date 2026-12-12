@@ -6,6 +6,7 @@ import { RoleInput } from './role.input.js';
 import { User } from '../users/user.entity.js';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleUpdate } from './role.update.js';
+import { AuthUser, CurrentUser } from '../auth/auth-user.js';
 
 @UseGuards(AuthGuard('jwt'))
 @ApiTags('roles')
@@ -43,11 +44,12 @@ export class RoleController {
     isArray: true,
   })
   @Post()
-  createUserAssociationRole(@Body() input: RoleInput) {
+  createUserAssociationRole(@Body() input: RoleInput, @CurrentUser() actor: AuthUser) {
     return this.roleService.createRole(
       input.idUser,
       input.idAssociation,
       input.name,
+      actor,
     );
   }
 
@@ -61,11 +63,13 @@ export class RoleController {
     @Param('userId') userId: string,
     @Param('associationId') associationId: string,
     @Body() input: RoleUpdate,
+    @CurrentUser() actor: AuthUser,
   ) {
     return this.roleService.updateRole(
       parseInt(userId),
       parseInt(associationId),
       input.name,
+      actor,
     );
   }
 
@@ -78,10 +82,12 @@ export class RoleController {
   deleteUserAssociationRole(
     @Param('userId') userId: string,
     @Param('associationId') associationId: string,
+    @CurrentUser() actor: AuthUser,
   ) {
     return this.roleService.deleteRole(
       parseInt(userId),
       parseInt(associationId),
+      actor,
     );
   }
 }

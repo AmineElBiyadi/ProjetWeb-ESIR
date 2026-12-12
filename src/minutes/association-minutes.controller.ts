@@ -12,6 +12,7 @@ import { ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Minute } from './minute.entity.js';
 import { parseMinuteDate } from './minute-date.js';
 import { MinutesService } from './minutes.service.js';
+import { AuthUser, CurrentUser } from '../auth/auth-user.js';
 
 @ApiTags('associations')
 @Controller('associations')
@@ -26,6 +27,7 @@ export class AssociationMinutesController {
     @Param('id', ParseIntPipe) id: number,
     @Query('sort') sort = 'date',
     @Query('order') order = 'ASC',
+    @CurrentUser() actor: AuthUser,
   ): Promise<Minute[]> {
     if (sort !== 'date') {
       throw new BadRequestException('Only sorting by date is supported.');
@@ -35,7 +37,7 @@ export class AssociationMinutesController {
       throw new BadRequestException('Order must be ASC or DESC.');
     }
 
-    const minutes = await this.minutesService.getByAssociation(id);
+    const minutes = await this.minutesService.getByAssociation(id, actor);
     return minutes.sort((left, right) => {
       const difference =
         parseMinuteDate(left.date) - parseMinuteDate(right.date);

@@ -7,10 +7,12 @@ import { AuthController } from './auth.controller.js';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy.js';
 import { ConfigService } from '@nestjs/config';
+import { AdminModule } from '../admin/admin.module.js';
 
 @Module({
   imports: [
-    UsersModule, 
+    UsersModule,
+    AdminModule,
     PassportModule ,
     JwtModule.registerAsync({
       inject: [ConfigService],

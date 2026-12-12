@@ -71,7 +71,7 @@ export class User {
   minutes: Relation<Minute[]>;
 
   toJSON() {
-    const { password, ...publicFields } = this;
+    const { password: _password, ...publicFields } = this;
     return publicFields;
   }
 }

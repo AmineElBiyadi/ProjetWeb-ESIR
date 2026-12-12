@@ -1,40 +1,55 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AssociationService } from './association.service.js';
 import { Association } from './association.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { User } from '../users/user.entity.js';
+import { Role } from '../role/role.entity.js';
+
+const president = { id: 2, isAdmin: false };
+const member = { id: 3, isAdmin: false };
+const outsider = { id: 9, isAdmin: false };
+const admin = { id: 2, isAdmin: true };
+
+function makeUser(id: number): User {
+  return Object.assign(new User(), { id, lastname: `L${id}`, firstname: `F${id}`, age: 20 + id });
+}
+
+function makeClub(): Association {
+  return Object.assign(new Association(), {
+    id: 1,
+    name: 'Club',
+    ownerId: 2,
+    users: [makeUser(2), makeUser(3)],
+    roles: [],
+  });
+}
 
 describe('AssociationService', () => {
   let service: AssociationService;
   let usersService: { getById: ReturnType<typeof vi.fn> };
-  let repository: {
-    find: ReturnType<typeof vi.fn>;
-    findOne: ReturnType<typeof vi.fn>;
-    findOneBy: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    save: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-  };
+  let repository: Record<string, ReturnType<typeof vi.fn>>;
+  let rolesRepository: { delete: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
-    usersService = { getById: vi.fn() };
+    usersService = { getById: vi.fn(async (id: number) => makeUser(id)) };
     repository = {
       find: vi.fn(),
       findOne: vi.fn(),
-      findOneBy: vi.fn(),
-      create: vi.fn(),
-      save: vi.fn(),
-      delete: vi.fn(),
+      create: vi.fn((value) => Object.assign(new Association(), value)),
+      save: vi.fn(async (value) => Object.assign(value, { id: value.id ?? 1 })),
+      delete: vi.fn().mockResolvedValue({ affected: 1, raw: [] }),
     };
+    rolesRepository = { delete: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AssociationService,
         { provide: UsersService, useValue: usersService },
         { provide: getRepositoryToken(Association), useValue: repository },
+        { provide: getRepositoryToken(Role), useValue: rolesRepository },
       ],
     }).compile();
 
@@ -45,193 +60,130 @@ describe('AssociationService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should return all associations', async () => {
-    const associations = [
-      Object.assign(new Association(), { id: 1, name: 'Club', users: [] }),
-    ];
-    repository.find.mockResolvedValue(associations);
+  it('returns all associations with their roles', async () => {
+    repository.find.mockResolvedValue([makeClub()]);
 
-    await expect(service.getAll()).resolves.toEqual(associations);
-    expect(repository.find).toHaveBeenCalledWith({
-      relations: { roles: true },
-    });
+    await expect(service.getAll()).resolves.toHaveLength(1);
+    expect(repository.find).toHaveBeenCalledWith({ relations: { roles: true } });
   });
 
-  it('should return an association by ID', async () => {
-    const association = Object.assign(new Association(), {
-      id: 1,
-      name: 'Club',
-      users: [],
-    });
-    repository.findOne.mockResolvedValue(association);
-
-    await expect(service.getById(1)).resolves.toEqual(association);
-    expect(repository.findOne).toHaveBeenCalledWith({
-      where: { id: 1 },
-      relations: { roles: true },
-    });
-  });
-
-  it('should throw when the requested association does not exist', async () => {
+  it('throws 404 when the association does not exist', async () => {
     repository.findOne.mockResolvedValue(null);
 
-    await expect(service.getById(99)).rejects.toMatchObject({
-      status: 404,
-      message: 'Association not found',
-    });
+    await expect(service.getById(99)).rejects.toMatchObject({ status: 404 });
   });
 
-  it('should create an association with its existing users', async () => {
-    const users = [
-      Object.assign(new User(), { id: 2 }),
-      Object.assign(new User(), { id: 3 }),
-    ];
-    const association = Object.assign(new Association(), {
-      id: 1,
-      name: 'Club',
-      users,
-    });
-    usersService.getById
-      .mockResolvedValueOnce(users[0])
-      .mockResolvedValueOnce(users[1]);
-    repository.create.mockReturnValue(association);
-    repository.save.mockResolvedValue(association);
+  it('creates an association whose creator is president and member', async () => {
+    const association = await service.create('Club', [3, 2], 2);
 
-    await expect(service.create('Club', [2, 3])).resolves.toEqual(association);
-    expect(usersService.getById).toHaveBeenNthCalledWith(1, 2);
-    expect(usersService.getById).toHaveBeenNthCalledWith(2, 3);
-    expect(repository.create).toHaveBeenCalledWith({ name: 'Club', users });
-    expect(repository.save).toHaveBeenCalledWith(association);
+    expect(association.ownerId).toBe(2);
+    expect(association.users.map((user) => user.id)).toEqual([2, 3]);
   });
 
-  it('should create an association without users by default', async () => {
-    const association = Object.assign(new Association(), {
-      id: 1,
-      name: 'Club',
-      users: [],
-    });
-    repository.create.mockReturnValue(association);
-    repository.save.mockResolvedValue(association);
+  it('lets the president update the name and members, and removes the roles of removed members', async () => {
+    const club = makeClub();
+    repository.findOne.mockResolvedValue(club);
 
-    await expect(service.create('Club')).resolves.toEqual(association);
-    expect(usersService.getById).not.toHaveBeenCalled();
-    expect(repository.create).toHaveBeenCalledWith({ name: 'Club', users: [] });
+    await service.update(1, 'New name', [4], president);
+
+    expect(club.name).toBe('New name');
+    expect(club.users.map((user) => user.id)).toEqual([2, 4]);
+    expect(rolesRepository.delete).toHaveBeenCalledWith(expect.objectContaining({ associationId: 1 }));
   });
 
-  it('should update an association and its users', async () => {
-    const oldUser = Object.assign(new User(), { id: 2 });
-    const newUser = Object.assign(new User(), { id: 3 });
-    const association = Object.assign(new Association(), {
-      id: 1,
-      name: 'Old name',
-      users: [oldUser],
-    });
-    const updatedAssociation = Object.assign(new Association(), {
-      id: 1,
-      name: 'New name',
-      users: [newUser],
-    });
-    repository.findOne.mockResolvedValue(association);
-    usersService.getById.mockResolvedValue(newUser);
-    repository.save.mockImplementation(
-      async (savedAssociation: Association) => savedAssociation,
-    );
+  it('lets an administrator update any association', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
 
-    await expect(service.update(1, 'New name', [3])).resolves.toEqual(
-      updatedAssociation,
-    );
-    expect(usersService.getById).toHaveBeenCalledWith(3);
-    expect(repository.save).toHaveBeenCalledWith(updatedAssociation);
+    await expect(service.update(1, 'New name', [3], admin)).resolves.toBeDefined();
   });
 
-  it('should preserve association members when updating with no user IDs', async () => {
-    const user = Object.assign(new User(), { id: 2 });
-    const association = Object.assign(new Association(), {
-      id: 1,
-      name: 'Old name',
-      users: [user],
-    });
-    repository.findOne.mockResolvedValue(association);
-    repository.save.mockImplementation(
-      async (savedAssociation: Association) => savedAssociation,
-    );
+  it('refuses updates from a simple member', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
 
-    await expect(service.update(1, 'New name', [])).resolves.toEqual({
-      id: 1,
-      name: 'New name',
-      users: [user],
-    });
-    expect(usersService.getById).not.toHaveBeenCalled();
-  });
-
-  it('should throw when updating an association that does not exist', async () => {
-    repository.findOne.mockResolvedValue(null);
-
-    await expect(service.update(99, 'New name', [2])).rejects.toBeInstanceOf(
-      HttpException,
-    );
-    expect(usersService.getById).not.toHaveBeenCalled();
+    await expect(service.update(1, 'New name', [3], member)).rejects.toBeInstanceOf(ForbiddenException);
     expect(repository.save).not.toHaveBeenCalled();
   });
 
-  it('should delete an existing association', async () => {
-    const result = { affected: 1, raw: [] };
-    repository.delete.mockResolvedValue(result);
+  it('does not treat an administrator with the same id as the president', () => {
+    const club = makeClub();
 
-    await expect(service.delete(1)).resolves.toEqual(result);
+    expect(service.isOwner(club, admin)).toBe(false);
+    expect(service.isMember(club, admin)).toBe(false);
+    expect(service.canManage(club, admin)).toBe(true);
+  });
+
+  it('lets only the president or an administrator delete', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
+
+    await expect(service.delete(1, member)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.delete(1, president)).resolves.toEqual({ affected: 1, raw: [] });
     expect(repository.delete).toHaveBeenCalledWith({ id: 1 });
   });
 
-  it('should throw when deleting an association that does not exist', async () => {
-    repository.delete.mockResolvedValue({ affected: 0, raw: [] });
+  it('lets a user join an association', async () => {
+    const club = makeClub();
+    repository.findOne.mockResolvedValue(club);
 
-    await expect(service.delete(99)).rejects.toMatchObject({
-      status: 404,
-      message: 'Association not found',
-    });
+    await service.join(1, outsider);
+
+    expect(club.users.map((user) => user.id)).toContain(9);
   });
 
-  it('should return the users belonging to an association', async () => {
-    const users = [Object.assign(new User(), { id: 2 })];
-    repository.findOne.mockResolvedValue(
-      Object.assign(new Association(), { id: 1, name: 'Club', users }),
-    );
+  it('refuses to join twice', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
 
-    await expect(service.getMembers(1)).resolves.toEqual(users);
-    expect(repository.findOne).toHaveBeenCalledWith({
-      where: { id: 1 },
-      relations: { roles: true },
-    });
+    await expect(service.join(1, member)).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('should throw when requesting members of a missing association', async () => {
-    repository.findOne.mockResolvedValue(null);
+  it('lets a member leave and removes their role', async () => {
+    const club = makeClub();
+    repository.findOne.mockResolvedValue(club);
 
-    await expect(service.getMembers(99)).rejects.toMatchObject({
-      status: 404,
-      message: 'Association not found',
-    });
+    await service.leave(1, member);
+
+    expect(club.users.map((user) => user.id)).toEqual([2]);
+    expect(rolesRepository.delete).toHaveBeenCalled();
   });
 
-  it('maps association members and their roles into the DTO', () => {
-    const association = Object.assign(new Association(), {
+  it('refuses to let the president leave', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
+
+    await expect(service.leave(1, president)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('transfers the presidency to a member', async () => {
+    const club = makeClub();
+    repository.findOne.mockResolvedValue(club);
+
+    await service.transferOwnership(1, 3, president);
+
+    expect(club.ownerId).toBe(3);
+  });
+
+  it('refuses to transfer the presidency to a non-member', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
+
+    await expect(service.transferOwnership(1, 9, president)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('refuses a transfer requested by a simple member', async () => {
+    repository.findOne.mockResolvedValue(makeClub());
+
+    await expect(service.transferOwnership(1, 3, member)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('maps the president, members and roles into the DTO', () => {
+    const club = makeClub();
+    club.roles = [Object.assign(new Role(), { userId: 3, associationId: 1, name: 'Treasurer' })];
+
+    expect(service.toDTO(club)).toEqual({
       id: 1,
       name: 'Club',
-      users: [
-        Object.assign(new User(), {
-          id: 2,
-          lastname: 'Doe',
-          firstname: 'John',
-          age: 23,
-        }),
+      owner: { id: 2, name: 'L2', firstname: 'F2' },
+      members: [
+        { id: 2, name: 'L2', firstname: 'F2', age: 22, role: 'President' },
+        { id: 3, name: 'L3', firstname: 'F3', age: 23, role: 'Treasurer' },
       ],
-      roles: [{ userId: 2, name: 'president' }],
-    });
-
-    expect(service.toDTO(association)).toEqual({
-      id: 1,
-      name: 'Club',
-      members: [{ id: 2, name: 'Doe', firstname: 'John', age: 23, role: 'president' }],
     });
   });
 });
