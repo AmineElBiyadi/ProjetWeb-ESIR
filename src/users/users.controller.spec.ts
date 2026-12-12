@@ -130,16 +130,20 @@ describe('UsersController', () => {
       const spy = vi.spyOn(service, 'updatePassword').mockResolvedValue(expected);
 
       await expect(
-        controller.updateUserPassword('1', { password: 'newpass123' }, { user: { id: 1 } }),
+        controller.updateUserPassword(
+          '1',
+          { currentPassword: 'oldpass123', password: 'newpass123' },
+          { user: { id: 1 } },
+        ),
       ).resolves.toEqual(expected);
-      expect(spy).toHaveBeenCalledWith(1, 'newpass123');
+      expect(spy).toHaveBeenCalledWith(1, 'oldpass123', 'newpass123');
     });
 
     it("should refuse to change someone else's password", () => {
       const spy = vi.spyOn(service, 'updatePassword');
 
       expect(() =>
-        controller.updateUserPassword('2', { password: 'hacked' }, { user: { id: 1 } }),
+        controller.updateUserPassword('2', { currentPassword: 'x',password: 'hacked' }, { user: { id: 1 } }),
       ).toThrow(ForbiddenException);
       expect(spy).not.toHaveBeenCalled();
     });
