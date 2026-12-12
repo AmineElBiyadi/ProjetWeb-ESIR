@@ -31,8 +31,10 @@ export class AssociationService {
 
   toDTO(association: Association): AssociationsDTO {
     return {
+      id: association.id,
       name: association.name,
       members: (association.users ?? []).map((user) => ({
+        id: user.id,
         name: user.lastname,
         firstname: user.firstname,
         age: user.age,

@@ -229,8 +229,9 @@ describe('AssociationService', () => {
     });
 
     expect(service.toDTO(association)).toEqual({
+      id: 1,
       name: 'Club',
-      members: [{ name: 'Doe', firstname: 'John', age: 23, role: 'president' }],
+      members: [{ id: 2, name: 'Doe', firstname: 'John', age: 23, role: 'president' }],
     });
   });
 });
