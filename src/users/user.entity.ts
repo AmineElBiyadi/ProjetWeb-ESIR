@@ -69,4 +69,9 @@ export class User {
 
   @ManyToMany(() => Minute, (minute) => minute.voters)
   minutes: Relation<Minute[]>;
+
+  toJSON() {
+    const { password, ...publicFields } = this;
+    return publicFields;
+  }
 }
