@@ -1,21 +1,16 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Post,
-  Delete,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Delete, Put, UseGuards } from '@nestjs/common';
 import { RoleService } from './role.service.js';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Role } from './role.entity.js';
 import { RoleInput } from './role.input.js';
 import { User } from '../users/user.entity.js';
+import { AuthGuard } from '@nestjs/passport';
 
+@UseGuards(AuthGuard('jwt'))
 @ApiTags('roles')
 @Controller('roles')
 export class RoleController {
+
   constructor(private roleService: RoleService) {}
 
   @ApiOkResponse({
