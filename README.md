@@ -99,7 +99,6 @@ ADMIN_PASSWORD=<au moins 8 caractères>
 | `JWT_EXPIRES_IN_SECONDS` | Durée de validité d'un token (3600 = 1 heure) | Non (3600 par défaut) |
 | `PORT` | Port d'écoute de l'API | Non (3000 par défaut) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Compte administrateur, créé au démarrage s'il n'existe pas encore | Non, mais sans eux il n'y a pas d'administrateur |
-| `OBSERVE_*` | Monitoring NestJS Observe | Non |
 
 > Le fichier `.env` contient des secrets : il n'est **jamais** commité (il est dans le `.gitignore`).
 > Seul `.env.example`, qui contient uniquement les noms des variables, est versionné.
@@ -283,7 +282,6 @@ Supprimer une association supprime aussi ses rôles et ses procès-verbaux (casc
 | `class-validator`, `class-transformer` | Validation des données reçues |
 | `@nestjs/swagger`, `swagger-ui-express` | Documentation de l'API |
 | `helmet` | En-têtes de sécurité HTTP |
-| `@nestjs/observe` | Monitoring (optionnel) |
 
 ## Structure du projet
 
