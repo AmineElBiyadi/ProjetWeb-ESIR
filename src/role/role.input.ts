@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger"
+import { IsInt, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class RoleInput {
     @ApiProperty({
@@ -6,6 +7,9 @@ export class RoleInput {
         example: "President",
         type: String,
     })
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(50)
     public name: string;
 
     @ApiProperty({
@@ -13,6 +17,7 @@ export class RoleInput {
         example: "1",
         type: Number,
     })
+    @IsInt()
     public idUser: number;
 
     @ApiProperty({ 
@@ -20,5 +25,6 @@ export class RoleInput {
         example: "1",
         type: Number,
     })
+    @IsInt()
     public idAssociation: number
 }

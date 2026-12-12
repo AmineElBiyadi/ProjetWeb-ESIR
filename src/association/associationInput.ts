@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { User } from "../users/user.entity.js";
+import { IsArray, IsInt, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class AssociationInput {
 
@@ -8,6 +8,9 @@ export class AssociationInput {
         example: "Association RAHMA ",
         type: String,   
     })
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(100)
     public name: string;
 
     @ApiProperty({
@@ -15,5 +18,7 @@ export class AssociationInput {
         example: "[1, 2, 3]",
         type: [Number],
     })
+    @IsArray()
+    @IsInt({ each: true })
     public idUsers: number[];  
 }

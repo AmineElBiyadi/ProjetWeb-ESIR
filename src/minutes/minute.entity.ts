@@ -33,9 +33,7 @@ export class Minute {
   @Column()
   date: string;
 
-  @ManyToOne(() => Association, (association) => association.minutes, {
-    nullable: false,
-  })
+  @ManyToOne(() => Association, (association) => association.minutes, {nullable: false, onDelete: 'CASCADE'})
   @JoinColumn({ name: 'associationId' })
   association: Relation<Association>;
 

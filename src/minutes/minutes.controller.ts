@@ -1,24 +1,12 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseIntPipe,
-  Post,
-  Put,
-} from '@nestjs/common';
-import {
-  ApiCreatedResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import {Body,Controller,Delete,Get,Param,ParseIntPipe,Post,Put, UseGuards} from '@nestjs/common';
+import {ApiCreatedResponse,ApiNotFoundResponse,ApiOkResponse,ApiTags} from '@nestjs/swagger';
 import { Minute } from './minute.entity.js';
 import { MinuteInput } from './minute.input.js';
 import { MinuteUpdate } from './minute.update.js';
 import { MinutesService } from './minutes.service.js';
+import { AuthGuard } from '@nestjs/passport';
 
+@UseGuards(AuthGuard('jwt'))
 @ApiTags('minutes')
 @Controller('minutes')
 export class MinutesController {

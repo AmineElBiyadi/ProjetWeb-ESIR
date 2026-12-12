@@ -14,6 +14,7 @@ import { Role } from './role/role.entity.js';
 import { RoleModule } from './role/role.module.js';
 import { Minute } from './minutes/minute.entity.js';
 import { MinutesModule } from './minutes/minutes.module.js';
+import { ConfigModule } from '@nestjs/config';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -21,6 +22,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com
+    ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRoot({
       type: 'better-sqlite3',
       database: 'mydatabase.db',

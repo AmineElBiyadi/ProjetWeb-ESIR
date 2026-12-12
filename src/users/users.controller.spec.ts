@@ -4,6 +4,7 @@ import { User } from './user.entity';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
+import { ForbiddenException } from '@nestjs/common';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -16,6 +17,7 @@ describe('UsersController', () => {
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      updatePassword: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -119,6 +121,31 @@ describe('UsersController', () => {
 
       await expect(controller.deleteUser('1')).resolves.toEqual(expected);
       expect(deleteSpy).toHaveBeenCalledWith(1);
+    });
+  });
+
+  describe('updateUserPassword', () => {
+    it('should let a user change their own password', async () => {
+      const expected = Object.assign(new User(), { id: 1, lastname: 'Doe', firstname: 'John', age: 23 });
+      const spy = vi.spyOn(service, 'updatePassword').mockResolvedValue(expected);
+
+      await expect(
+        controller.updateUserPassword(
+          '1',
+          { currentPassword: 'oldpass123', password: 'newpass123' },
+          { user: { id: 1 } },
+        ),
+      ).resolves.toEqual(expected);
+      expect(spy).toHaveBeenCalledWith(1, 'oldpass123', 'newpass123');
+    });
+
+    it("should refuse to change someone else's password", () => {
+      const spy = vi.spyOn(service, 'updatePassword');
+
+      expect(() =>
+        controller.updateUserPassword('2', { currentPassword: 'x',password: 'hacked' }, { user: { id: 1 } }),
+      ).toThrow(ForbiddenException);
+      expect(spy).not.toHaveBeenCalled();
     });
   });
 });
