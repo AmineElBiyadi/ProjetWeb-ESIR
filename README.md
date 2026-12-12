@@ -155,13 +155,32 @@ curl -X POST http://localhost:3000/auth/admin/login \
 curl http://localhost:3000/associations -H "Authorization: Bearer eyJ..."
 ```
 
+### 5. Données de démonstration (optionnel)
+
+Le dossier `seed/` remplit l'application avec des données de test : **12 utilisateurs, 30 associations,
+65 rôles et 59 procès-verbaux** (`seed/dataset.json`). Le script passe par l'API, comme un vrai
+utilisateur : les mots de passe sont hachés et toutes les règles métier sont appliquées.
+
+Le backend doit être lancé. Sur une base vide, les identifiants sont 1 à 12 (utilisateurs)
+et 1 à 30 (associations) :
+
+```bash
+mv mydatabase.db mydatabase.backup.db   # partir d'une base vide (garder l'ancienne)
+node dist/main.js                       # terminal 1 : recrée la base et l'administrateur
+npm run seed                            # terminal 2
+```
+
+Tous les utilisateurs ont le mot de passe `password123`. Le script affiche les comptes et les écrit
+dans `seed/demo-accounts.md` (identifiant, nom, associations présidées). `node seed/seed.mjs --check`
+vérifie seulement le fichier de données, sans rien envoyer.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-82 tests unitaires (Vitest) : services, contrôleurs, droits d'accès, validation des données,
+85 tests unitaires (Vitest) : services, contrôleurs, droits d'accès, validation des données,
 sérialisation des utilisateurs et de l'administrateur.
 
 ## API
