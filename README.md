@@ -302,15 +302,3 @@ src/
 Chaque module suit l'organisation NestJS : `*.entity.ts` (table), `*.controller.ts` (routes),
 `*.service.ts` (logique métier et droits), DTO d'entrée validés (`userInput.ts`, `role.input.ts`…)
 et tests (`*.spec.ts`). Les règles d'accès communes sont dans `src/auth/auth-user.ts`.
-
-## Problèmes fréquents
-
-| Problème | Solution |
-|---|---|
-| Erreur au démarrage sur `JWT_SECRET` | Le fichier `.env` manque ou `JWT_SECRET` est vide (étape 2). |
-| `No administrator account` dans le terminal | `ADMIN_USERNAME` ou `ADMIN_PASSWORD` est vide dans `.env`. |
-| `EADDRINUSE: address already in use :::3000` | Un autre backend tourne déjà : l'arrêter, ou changer `PORT` dans `.env`. |
-| `Cannot find module .../dist/main.js` | Lancer `npm run build` avant `node dist/main.js`, depuis le dossier du backend. |
-| 401 Unauthorized | Token absent ou expiré : se reconnecter. |
-| 403 Forbidden | L'action est réservée au président de l'association ou à l'administrateur. |
-| 400 Bad Request | Données invalides : le message indique le champ concerné. |
