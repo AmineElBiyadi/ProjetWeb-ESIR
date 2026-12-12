@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger' ;
 import { AppModule, ObserveInstrument } from './app.module.js';
 import helmet from 'helmet';
+import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -9,7 +10,13 @@ async function bootstrap() {
   });
   app.use(helmet());
   app.enableCors({ origin: 'http://localhost:4200' });
-
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
   const config = new DocumentBuilder()
     .setTitle('Gestion des Associations')
     .setDescription('Descriptions des APIs de la gestion des associations')

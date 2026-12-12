@@ -5,6 +5,7 @@ import { Role } from './role.entity.js';
 import { RoleInput } from './role.input.js';
 import { User } from '../users/user.entity.js';
 import { AuthGuard } from '@nestjs/passport';
+import { RoleUpdate } from './role.update.js';
 
 @UseGuards(AuthGuard('jwt'))
 @ApiTags('roles')
@@ -59,12 +60,12 @@ export class RoleController {
   updateUserAssociationRole(
     @Param('userId') userId: string,
     @Param('associationId') associationId: string,
-    @Body() input: RoleInput,
+    @Body() input: RoleUpdate,
   ) {
     return this.roleService.updateRole(
       parseInt(userId),
       parseInt(associationId),
-      input.name,
+      input.role,
     );
   }
 

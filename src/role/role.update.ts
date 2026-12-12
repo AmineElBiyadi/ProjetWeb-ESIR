@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger"
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class RoleUpdate {
 
@@ -7,5 +8,8 @@ export class RoleUpdate {
         example: "President",
         type: String,
     })
-    public name: string;
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(50)
+    public role: string;
 }
