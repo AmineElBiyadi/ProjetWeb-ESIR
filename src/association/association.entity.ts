@@ -3,7 +3,9 @@ import {
   Column,
   PrimaryGeneratedColumn,
   ManyToMany,
+  ManyToOne,
   OneToMany,
+  JoinColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { User } from '../users/user.entity.js';
@@ -37,6 +39,19 @@ export class Association {
   })
   @ManyToMany(() => User, (user) => user.associations, { eager: true })
   users: User[];
+
+  @ApiProperty({
+    description: 'The ID of the user who owns (presides) the association',
+    example: 1,
+    type: Number,
+    nullable: true,
+  })
+  @Column({ type: 'integer', nullable: true })
+  ownerId: number | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'ownerId' })
+  owner: Relation<User> | null;
 
   @ApiProperty({
     description: 'Roles belonging to this association',

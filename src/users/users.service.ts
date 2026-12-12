@@ -1,10 +1,12 @@
-import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Like, Repository } from 'typeorm';
 import { User } from './user.entity.js';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
 import { Role } from '../role/role.entity.js';
+import { Association } from '../association/association.entity.js';
+import { UserSummary } from './user-summary.dto.js';
 
 
 @Injectable()
@@ -14,10 +16,32 @@ export class UsersService {
     private usersRepository: Repository<User>,
     @InjectRepository(Role)
     private rolesRepository: Repository<Role>,
+    @InjectRepository(Association)
+    private associationsRepository: Repository<Association>,
   ) {}
 
   getAll(): Promise<User[] | null> {
     return this.usersRepository.find();
+  }
+
+  async search(query: string): Promise<UserSummary[]> {
+    const text = query.trim();
+    if (!text) {
+      return [];
+    }
+    const conditions: object[] = [
+      { lastname: Like(`%${text}%`) },
+      { firstname: Like(`%${text}%`) },
+    ];
+    if (/^\d+$/.test(text)) {
+      conditions.push({ id: Number(text) });
+    }
+    const users = await this.usersRepository.find({
+      where: conditions,
+      order: { lastname: 'ASC', firstname: 'ASC' },
+      take: 20,
+    });
+    return users.map(({ id, lastname, firstname }) => ({ id, lastname, firstname }));
   }
 
   async getById(id: number): Promise<User> {
@@ -80,7 +104,20 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  /** Sets a new password without checking the current one (administrators only). */
+  async resetPassword(id: number, newPassword: string): Promise<User> {
+    const user = await this.getById(id);
+    user.password = await bcrypt.hash(newPassword, 10);
+    return this.usersRepository.save(user);
+  }
+
   async delete(id: number) {
+    const owned = await this.associationsRepository.countBy({ ownerId: id });
+    if (owned > 0) {
+      throw new ConflictException(
+        'This user presides an association: transfer the presidency or delete the association first.',
+      );
+    }
     const result = await this.usersRepository.delete({ id });
     if (result.affected === 0) {
       throw new HttpException('User not found', 404);

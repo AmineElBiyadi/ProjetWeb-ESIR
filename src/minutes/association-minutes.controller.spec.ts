@@ -26,13 +26,13 @@ describe('AssociationMinutesController', () => {
     minutesService.getByAssociation.mockResolvedValue([earlier, later]);
 
     await expect(
-      controller.getAssociationMinutes(1, 'date', 'DESC'),
+      controller.getAssociationMinutes(1, 'date', 'DESC', { id: 2, isAdmin: false }),
     ).resolves.toEqual([later, earlier]);
   });
 
   it('rejects unsupported sort fields', async () => {
     await expect(
-      controller.getAssociationMinutes(1, 'content', 'ASC'),
+      controller.getAssociationMinutes(1, 'content', 'ASC', { id: 2, isAdmin: false }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(minutesService.getByAssociation).not.toHaveBeenCalled();
   });

@@ -2,6 +2,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthUser } from './auth-user.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -13,7 +14,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { username: number }) {
-    return { id: Number(payload.username) };
+  async validate(payload: { username: number; role?: string }): Promise<AuthUser> {
+    return { id: Number(payload.username), isAdmin: payload.role === 'admin' };
   }
 }
