@@ -5,7 +5,6 @@ import { AuthService } from './auth.service.js';
 import { LocalStrategy } from './local.strategy.js';
 import { AuthController } from './auth.controller.js';
 import { JwtModule } from '@nestjs/jwt';
-import { jwtConstants } from './constants.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { ConfigService } from '@nestjs/config';
 

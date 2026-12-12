@@ -36,7 +36,7 @@ export class Role {
         type: () => User,
         isArray: true,
     })
-    @ManyToOne(() => User, user => user.roles )
+    @ManyToOne(() => User, user => user.roles , { onDelete: 'CASCADE' } )
     @JoinColumn({ name: 'userId' })
     user: Relation<User>;
 
@@ -45,7 +45,7 @@ export class Role {
         type: () => Association,
         isArray: true,
     })
-    @ManyToOne(() => Association, association => association.roles )
+    @ManyToOne(() => Association, association => association.roles ,{ onDelete: 'CASCADE' })
     @JoinColumn({ name: 'associationId' })
     association: Relation<Association>;
 
