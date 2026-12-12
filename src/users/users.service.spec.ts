@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UsersService } from './users.service.js';
 import { User } from './user.entity.js';
 import { Role } from '../role/role.entity.js';
+import * as bcrypt from 'bcrypt'; 
+import { ForbiddenException } from '@nestjs/common'; 
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -152,5 +154,23 @@ describe('UsersService', () => {
       status: 404,
       message: 'User not found',
     });
+  });
+
+  it('should change the password when the current one is correct', async () => {
+    const user = Object.assign(new User(), { id: 1, password: await bcrypt.hash('oldpass123', 4) });
+    repository.findOneBy.mockResolvedValue(user);
+    repository.save.mockImplementation(async (saved: User) => saved);
+
+    const result = await service.updatePassword(1, 'oldpass123', 'newpass123');
+
+    expect(await bcrypt.compare('newpass123', result.password)).toBe(true);
+  });
+
+  it('should refuse when the current password is wrong', async () => {
+    const user = Object.assign(new User(), { id: 1, password: await bcrypt.hash('oldpass123', 4) });
+    repository.findOneBy.mockResolvedValue(user);
+
+    await expect(service.updatePassword(1, 'wrong', 'newpass123')).rejects.toThrow(ForbiddenException);
+    expect(repository.save).not.toHaveBeenCalled();
   });
 });

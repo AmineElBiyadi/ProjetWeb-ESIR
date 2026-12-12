@@ -1,10 +1,11 @@
-import { Injectable, HttpException } from '@nestjs/common';
+import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity.js';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
 import { Role } from '../role/role.entity.js';
+
 
 @Injectable()
 export class UsersService {
@@ -67,14 +68,15 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
-  async updatePassword(id: number, password: string): Promise<User> {
+  async updatePassword(id: number, currentPassword: string, newPassword: string): Promise<User> {
     const user = await this.usersRepository.findOneBy({ id });
     if (!user) {
       throw new HttpException('User not found', 404);
     }
-    const saltOrRounds = 10;
-    const hash = await bcrypt.hash(password, saltOrRounds);
-    user.password = hash;
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      throw new ForbiddenException('Current password is incorrect.');
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
     return this.usersRepository.save(user);
   }
 
@@ -85,4 +87,5 @@ export class UsersService {
     }
     return result;
   }
+
 }

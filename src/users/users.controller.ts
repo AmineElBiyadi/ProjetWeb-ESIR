@@ -1,16 +1,11 @@
 import {Controller,Get,Body,Param,Put,Post,Delete,UseGuards,ForbiddenException,Request,} from '@nestjs/common';
 import { User } from './user.entity.js';
 import { UsersService } from './users.service.js';
-import {
-  ApiCreatedResponse,
-  ApiForbiddenResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import {ApiCreatedResponse,ApiForbiddenResponse,ApiNotFoundResponse,ApiOkResponse,ApiTags} from '@nestjs/swagger';
 import { UserInput } from './userInput.js';
 import { AuthGuard } from '@nestjs/passport';
 import { Role } from '../role/role.entity.js';
+import { ChangePasswordInput } from './changePasswordInput.js';
 
 @ApiTags('users')
 @Controller('users')
@@ -108,10 +103,10 @@ export class UsersController {
   @ApiForbiddenResponse({ description: 'You can only change your own password.' })
   @UseGuards(AuthGuard('jwt'))
   @Put(':id/password')
-  updateUserPassword(@Param('id') id: string,@Body() input: { password: string },@Request() request: { user: { id: number } }): Promise<User> {
+  updateUserPassword(@Param('id') id: string,@Body() input: ChangePasswordInput,@Request() request: { user: { id: number } }): Promise<User> {
     if (request.user.id !== parseInt(id)) {
       throw new ForbiddenException('You can only change your own password.');
     }
-    return this.service.updatePassword(parseInt(id), input.password);
+    return this.service.updatePassword(parseInt(id), input.currentPassword, input.password);
   }
 }
