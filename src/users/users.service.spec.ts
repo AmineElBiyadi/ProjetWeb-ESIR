@@ -198,4 +198,14 @@ describe('UsersService', () => {
     await expect(service.updatePassword(1, 'wrong', 'newpass123')).rejects.toThrow(ForbiddenException);
     expect(repository.save).not.toHaveBeenCalled();
   });
+
+  it('should reset the password without checking the current one', async () => {
+    const user = Object.assign(new User(), { id: 1, password: await bcrypt.hash('oldpass123', 4) });
+    repository.findOneBy.mockResolvedValue(user);
+    repository.save.mockImplementation(async (saved: User) => saved);
+
+    const result = await service.resetPassword(1, 'newpass123');
+
+    expect(await bcrypt.compare('newpass123', result.password)).toBe(true);
+  });
 });

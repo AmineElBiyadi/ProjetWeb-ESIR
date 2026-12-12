@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   ForbiddenException,
+  BadRequestException,
   ParseIntPipe,
   Query,
 } from '@nestjs/common';
@@ -109,15 +110,23 @@ export class UsersController {
   @UseGuards(AuthGuard('jwt'))
   @ApiOkResponse({ description: 'Returns the updated user with the new password.', type: User })
   @ApiNotFoundResponse({ description: 'User not found.' })
-  @ApiForbiddenResponse({ description: 'You can only change your own password.' })
+  @ApiForbiddenResponse({
+    description: 'A user can only change their own password (with the current one); an administrator can reset any password.',
+  })
   @Put(':id/password')
   updateUserPassword(
     @Param('id', ParseIntPipe) id: number,
     @Body() input: ChangePasswordInput,
     @CurrentUser() actor: AuthUser,
   ): Promise<User> {
+    if (actor.isAdmin) {
+      return this.service.resetPassword(id, input.password);
+    }
     if (!isSelf(actor, id)) {
       throw new ForbiddenException('You can only change your own password.');
+    }
+    if (!input.currentPassword) {
+      throw new BadRequestException('The current password is required.');
     }
     return this.service.updatePassword(id, input.currentPassword, input.password);
   }

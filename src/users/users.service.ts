@@ -104,6 +104,13 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  /** Sets a new password without checking the current one (administrators only). */
+  async resetPassword(id: number, newPassword: string): Promise<User> {
+    const user = await this.getById(id);
+    user.password = await bcrypt.hash(newPassword, 10);
+    return this.usersRepository.save(user);
+  }
+
   async delete(id: number) {
     const owned = await this.associationsRepository.countBy({ ownerId: id });
     if (owned > 0) {
