@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -25,6 +25,7 @@ describe('UsersController', () => {
       update: vi.fn().mockResolvedValue(user),
       delete: vi.fn().mockResolvedValue({ affected: 1, raw: [] }),
       updatePassword: vi.fn().mockResolvedValue(user),
+      resetPassword: vi.fn().mockResolvedValue(user),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -87,11 +88,22 @@ describe('UsersController', () => {
     expect(service.updatePassword).toHaveBeenCalledWith(1, 'oldpass123', 'newpass123');
   });
 
-  it("refuses to change someone else's password, even for an administrator", () => {
+  it("refuses to change someone else's password", () => {
     const input = { currentPassword: 'x', password: 'hacked123' };
 
     expect(() => controller.updateUserPassword(2, input, john)).toThrow(ForbiddenException);
-    expect(() => controller.updateUserPassword(1, input, admin)).toThrow(ForbiddenException);
+    expect(service.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it('requires the current password for a user', () => {
+    expect(() => controller.updateUserPassword(1, { password: 'newpass123' }, john)).toThrow(BadRequestException);
+    expect(service.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it('lets an administrator reset any password without the current one', async () => {
+    await controller.updateUserPassword(2, { password: 'newpass123' }, admin);
+
+    expect(service.resetPassword).toHaveBeenCalledWith(2, 'newpass123');
     expect(service.updatePassword).not.toHaveBeenCalled();
   });
 });
